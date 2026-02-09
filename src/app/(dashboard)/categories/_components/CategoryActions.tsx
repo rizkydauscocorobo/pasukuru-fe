@@ -1,0 +1,234 @@
+"use client";
+
+import React, { useState } from "react";
+import { Button } from "@/components/ui/button";
+import {
+  AlertDialog,
+  AlertDialogAction,
+  AlertDialogCancel,
+  AlertDialogContent,
+  AlertDialogDescription,
+  AlertDialogFooter,
+  AlertDialogHeader,
+  AlertDialogTitle,
+  AlertDialogTrigger,
+} from "@/components/ui/alert-dialog";
+import {
+  DropdownMenu,
+  DropdownMenuContent,
+  DropdownMenuItem,
+  DropdownMenuLabel,
+  DropdownMenuSeparator,
+  DropdownMenuTrigger,
+} from "@/components/ui/dropdown-menu";
+import { useRouter } from "next/navigation";
+import { useDeleteCategoryMutation } from "@/query/categories.query";
+import { toast } from "sonner";
+import { Data as Category } from "@/types/categories";
+import {
+  Info,
+  Edit,
+  Trash2,
+  Loader2,
+  MoreHorizontal,
+  Eye,
+} from "lucide-react";
+import { cn } from "@/lib/utils";
+
+interface CategoryActionsProps {
+  category: Category;
+  variant?: "buttons" | "dropdown";
+  className?: string;
+  onActionComplete?: () => void;
+}
+
+export function CategoryActions({
+  category,
+  variant = "buttons",
+  className,
+  onActionComplete,
+}: CategoryActionsProps) {
+  const router = useRouter();
+  const deleteMutation = useDeleteCategoryMutation();
+  const [isDeleteDialogOpen, setIsDeleteDialogOpen] = useState(false);
+
+  const handleDetailClick = (e?: React.MouseEvent) => {
+    e?.preventDefault();
+    e?.stopPropagation();
+    router.push(`/categories/${category.id}`);
+    onActionComplete?.();
+  };
+
+  const handleEditClick = (e?: React.MouseEvent) => {
+    e?.preventDefault();
+    e?.stopPropagation();
+    router.push(`/categories/${category.id}/edit`);
+    onActionComplete?.();
+  };
+
+  const handleDeleteClick = (e?: React.MouseEvent) => {
+    e?.preventDefault();
+    e?.stopPropagation();
+    setIsDeleteDialogOpen(true);
+  };
+
+  const handleDeleteConfirm = async () => {
+    try {
+      await deleteMutation.mutateAsync(category.id);
+      toast.success("Category deleted successfully!");
+      setIsDeleteDialogOpen(false);
+      onActionComplete?.();
+    } catch (error) {
+      toast.error("Failed to delete category. Please try again.");
+      console.error("Delete category error:", error);
+    }
+  };
+
+  const handleCopyId = async () => {
+    await navigator.clipboard.writeText(category.id.toString());
+    toast.success("Category ID copied to clipboard!");
+  };
+
+  if (variant === "dropdown") {
+    return (
+      <DropdownMenu>
+        <DropdownMenuTrigger asChild>
+          <Button variant="ghost" className="h-8 w-8 p-0">
+            <span className="sr-only">Open menu</span>
+            <MoreHorizontal className="h-4 w-4" />
+          </Button>
+        </DropdownMenuTrigger>
+        <DropdownMenuContent align="end">
+          <DropdownMenuLabel>Actions</DropdownMenuLabel>
+          <DropdownMenuItem onClick={handleCopyId}>
+            Copy category ID
+          </DropdownMenuItem>
+          <DropdownMenuSeparator />
+          <DropdownMenuItem onClick={handleDetailClick}>
+            <Eye className="mr-2 h-4 w-4" />
+            View details
+          </DropdownMenuItem>
+          <DropdownMenuItem onClick={handleEditClick}>
+            <Edit className="mr-2 h-4 w-4" />
+            Edit category
+          </DropdownMenuItem>
+          <AlertDialog
+            open={isDeleteDialogOpen}
+            onOpenChange={setIsDeleteDialogOpen}
+          >
+            <AlertDialogTrigger asChild>
+              <DropdownMenuItem
+                className="text-destructive"
+                onSelect={(e) => {
+                  e.preventDefault();
+                  handleDeleteClick();
+                }}
+              >
+                <Trash2 className="mr-2 h-4 w-4" />
+                Delete category
+              </DropdownMenuItem>
+            </AlertDialogTrigger>
+            <AlertDialogContent>
+              <AlertDialogHeader>
+                <AlertDialogTitle>Delete Category</AlertDialogTitle>
+                <AlertDialogDescription>
+                  Are you sure you want to delete the category "{category.name}"? 
+                  This action cannot be undone and may affect related data.
+                </AlertDialogDescription>
+              </AlertDialogHeader>
+              <AlertDialogFooter>
+                <AlertDialogCancel className="cursor-pointer">
+                  Cancel
+                </AlertDialogCancel>
+                <AlertDialogAction
+                  onClick={handleDeleteConfirm}
+                  disabled={deleteMutation.isPending}
+                  className="bg-destructive hover:bg-destructive/90 cursor-pointer"
+                >
+                  {deleteMutation.isPending ? (
+                    <>
+                      <Loader2 className="w-4 h-4 mr-2 animate-spin" />
+                      Deleting...
+                    </>
+                  ) : (
+                    "Delete Category"
+                  )}
+                </AlertDialogAction>
+              </AlertDialogFooter>
+            </AlertDialogContent>
+          </AlertDialog>
+        </DropdownMenuContent>
+      </DropdownMenu>
+    );
+  }
+
+  // Buttons variant (for CategoryCard)
+  return (
+    <div className={cn("flex items-center gap-2", className)}>
+      <Button
+        variant="outline"
+        size="sm"
+        onClick={handleDetailClick}
+        className="flex-1 h-9 text-xs font-medium hover:bg-blue-50 hover:text-blue-700 hover:border-blue-300 transition-colors"
+        aria-label={`View details for ${category.name}`}
+      >
+        <Info className="w-3 h-3 mr-1" />
+      </Button>
+
+      <Button
+        variant="outline"
+        size="sm"
+        onClick={handleEditClick}
+        className="flex-1 h-9 text-xs font-medium hover:bg-orange-50 hover:text-orange-700 hover:border-orange-300 transition-colors"
+        aria-label={`Edit ${category.name}`}
+      >
+        <Edit className="w-3 h-3 mr-1" />
+      </Button>
+
+      <AlertDialog
+        open={isDeleteDialogOpen}
+        onOpenChange={setIsDeleteDialogOpen}
+      >
+        <AlertDialogTrigger asChild>
+          <Button
+            variant="outline"
+            size="sm"
+            onClick={handleDeleteClick}
+            className="flex-1 h-9 text-xs font-medium hover:bg-red-50 hover:text-red-700 hover:border-red-300 transition-colors"
+            aria-label={`Delete ${category.name}`}
+          >
+            <Trash2 className="w-3 h-3 mr-1" />
+          </Button>
+        </AlertDialogTrigger>
+        <AlertDialogContent>
+          <AlertDialogHeader>
+            <AlertDialogTitle>Delete Category</AlertDialogTitle>
+            <AlertDialogDescription>
+              Are you sure you want to delete the category "{category.name}"? 
+              This action cannot be undone and may affect related data.
+            </AlertDialogDescription>
+          </AlertDialogHeader>
+          <AlertDialogFooter>
+            <AlertDialogCancel className="cursor-pointer">
+              Cancel
+            </AlertDialogCancel>
+            <AlertDialogAction
+              onClick={handleDeleteConfirm}
+              disabled={deleteMutation.isPending}
+              className="bg-destructive hover:bg-destructive/90 cursor-pointer"
+            >
+              {deleteMutation.isPending ? (
+                <>
+                  <Loader2 className="w-4 h-4 mr-2 animate-spin" />
+                  Deleting...
+                </>
+              ) : (
+                "Delete Category"
+              )}
+            </AlertDialogAction>
+          </AlertDialogFooter>
+        </AlertDialogContent>
+      </AlertDialog>
+    </div>
+  );
+}
